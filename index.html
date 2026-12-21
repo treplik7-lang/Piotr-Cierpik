@@ -253,6 +253,13 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
 .tbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .tbtns .primary{flex:1}
 .warn{color:var(--danger);font-size:13.5px;margin:0 0 6px}
+.opt{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:8px;font:16px/1.4 var(--sans)}
+.opt p{margin:0}
+.opt.ok{border-color:var(--chalk);background:rgba(236,213,138,.13)}
+.opt.bad{border-color:var(--danger);background:rgba(240,144,124,.1)}
+.opt:disabled{color:var(--text)}
+.guess{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:12px;font-size:15px}
+.st{margin-top:8px;color:var(--muted);font-size:14px}
 #lightbox{background:transparent;border:0;width:auto;max-width:96vw;overflow:visible}
 #lightbox img{display:block;max-width:96vw;max-height:88dvh;border-radius:12px;margin:auto}
 
@@ -295,9 +302,13 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
     <button class="chip" type="button" data-q="hint">Mała podpowiedź</button>
     <button class="chip" type="button" data-q="check">Sprawdź mój krok</button>
     <button class="chip" type="button" data-q="simpler">Wyjaśnij prościej</button>
-    <button class="chip" type="button" data-q="newtask">Nowe podobne zadanie</button>
+    <button class="chip" type="button" data-q="newtask">Nowe zadanie</button>
+    <button class="chip" type="button" data-q="harder">Trudniejsze</button>
+    <button class="chip" type="button" data-q="easier">Łatwiejsze</button>
     <button class="chip" type="button" data-q="plan">Plan nauki</button>
     <button class="chip" type="button" data-q="finderr">Znajdź błąd</button>
+    <button class="chip" type="button" data-q="teach">Tłumaczę AI</button>
+    <button class="chip" type="button" data-q="notes">Z notatek</button>
     <button class="chip" type="button" data-q="test">Sprawdzian</button>
   </div>
   <div class="moderow">
@@ -404,6 +415,9 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
 <dialog id="dlgTest" class="full"><div class="tsx" id="tsBody"></div></dialog>
 <input type="file" id="tsFile" accept="image/*" multiple hidden>
 
+<dialog id="dlgNotes" class="full"><div class="tsx" id="ntBody"></div></dialog>
+<input type="file" id="ntFile" accept="image/*" multiple hidden>
+
 <dialog id="lightbox"><img alt="Powiększone zdjęcie"></dialog>
 
 <script>
@@ -453,7 +467,13 @@ ZNACZNIK DLA APLIKACJI
 Aplikacja prowadzi bazę zadań i powtórki. Dlatego w niektórych odpowiedziach dodaj na samym końcu, w osobnej ostatniej linii, znacznik w jednej linii, z poprawnym JSON-em, bez bloku kodu. Uczniowi o nim nie wspominaj.
 - Po KROKU 1 albo gdy podajesz nowe zadanie na prośbę (np. „Nowe podobne zadanie", powtórka tematu): @@META {"kind":"task","topic":"temat w 1–4 słowach","task":"pełna treść nowego zadania","source":"jedno zdanie opisujące zadanie źródłowe, jeśli było"}
 - Po KROKU 2, gdy sprawdziłeś całe rozwiązanie ucznia: @@META {"kind":"review","topic":"temat w 1–4 słowach","correct":true albo false (czy rozwiązanie jest w całości poprawne),"errors":["krótki typ błędu, np. znak, ułamki, jednostki, zła metoda"]}
-- W pozostałych odpowiedziach nie dodawaj znacznika.`;
+- W pozostałych odpowiedziach nie dodawaj znacznika.
+
+KLUCZ ODPOWIEDZI
+Twoje wcześniejsze wiadomości mogą kończyć się znacznikiem [KLUCZ …] z tematem, odpowiedzią i rozwiązaniem zadania. Widzisz go tylko Ty: nigdy go nie ujawniaj, nie cytuj i nie sugeruj z niego wyniku. Używaj go do sprawdzania rozwiązania ucznia. Jeśli rozwiązanie ucznia różni się od klucza, najpierw sam sprawdź, czy uczeń nie ma racji (inna postać wyniku, inna poprawna metoda). W znaczniku @@META użyj dokładnie tematu z klucza.
+
+TRYB „TŁUMACZĘ TOBIE"
+Na prośbę o trening tłumaczenia wciel się w ciekawskiego ucznia, który nie rozumie tematu (weź temat do powtórki, ostatni temat albo zapytaj). Zadaj JEDNO naiwne pytanie wynikające z typowego nieporozumienia, np. „dlaczego tutaj nie szukamy wspólnego mianownika?". Gdy uczeń odpowie: w 2–3 zdaniach oceń, co wyjaśnił trafnie, czego zabrakło albo co jest błędne (nie podawaj od razu pełnego wyjaśnienia), po czym zadaj kolejne pytanie z innej strony. Po trzech rundach podsumuj, jak dobrze uczeń rozumie temat (skala 1–5) i co powtórzyć. W tym trybie nie dodawaj znacznika @@META.`;
 
 const KEY_SETTINGS = 'korepetytor.settings.v1';
 const KEY_SESSION  = 'korepetytor.session.v1';
@@ -472,6 +492,7 @@ const QUICK = {
   check:   { text: 'Sprawdź mój krok. Zobacz, czy to, co mam do tej pory, jest dobrze.', mode: 'solution' },
   simpler: { text: 'Wyjaśnij to prościej: krótszymi zdaniami i na przykładzie. Nie podawaj wyniku mojego zadania.', mode: null },
   newtask: { text: 'Chcę nowe, podobne zadanie do ćwiczeń: ten sam typ, inne dane.', mode: 'auto' },
+  teach:   { text: 'Chcę potrenować tłumaczenie. Udawaj ucznia, który nie rozumie tematu, a ja Ci go wytłumaczę.', mode: 'auto' },
   finderr: { text: 'Pokaż mi rozwiązanie z jednym ukrytym błędem, a ja go poszukam. Nie zdradzaj, gdzie on jest.', mode: 'auto' },
   plan:    { text: 'Ułóż mi plan nauki do moich terminów. Podziel naukę na dni, podaj co ćwiczyć każdego dnia i uwzględnij powtórki.', mode: 'auto' }
 };
@@ -783,6 +804,8 @@ if (!Array.isArray(study.bank)) study.bank = [];
 if (!Array.isArray(study.errors)) study.errors = [];
 if (!study.srs || typeof study.srs !== 'object' || Array.isArray(study.srs)) study.srs = {};
 if (!Array.isArray(study.tests)) study.tests = [];
+if (!Array.isArray(study.cards)) study.cards = [];
+if (!study.levels || typeof study.levels !== 'object' || Array.isArray(study.levels)) study.levels = {};
 
 const INTERVALS = [1, 3, 7, 14];
 const META_TAG = '@@META';
@@ -797,12 +820,13 @@ function saveStudy() {
 }
 function addDays(n) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return ymd(d); }
 
-function addBank(kind, topic, text) {
+function addBank(kind, topic, text, extra) {
   text = String(text || '').trim().slice(0, 600);
   if (!text) return null;
   let item = study.bank.find(b => b.text === text);
   if (item) return item;
   item = { id: uid(), kind, topic: String(topic || '').trim().slice(0, 60), text, solved: false, date: ymd(new Date()) };
+  if (extra) Object.assign(item, extra);
   study.bank.push(item);
   if (study.bank.length > 80) { const i = study.bank.findIndex(b => b.solved); study.bank.splice(i >= 0 ? i : 0, 1); }
   return item;
@@ -819,8 +843,14 @@ function recordReview(topic, correct, errs) {
   if (!key) return;
   const s = study.srs[key] || { name: String(topic).trim().slice(0, 60), stage: 0, due: null, n: 0 };
   let interval;
-  if (correct) { interval = s.stage >= INTERVALS.length ? 30 : INTERVALS[s.stage]; s.stage++; }
-  else { s.stage = 0; interval = 1; }
+  if (correct) {
+    interval = s.stage >= INTERVALS.length ? 30 : INTERVALS[s.stage]; s.stage++;
+    s.miss = 0; s.streak = (s.streak || 0) + 1;
+    if (s.streak >= 2) { bumpLevel(topic, 1); s.streak = 0; }
+  } else {
+    s.stage = 0; interval = 1; s.streak = 0; s.miss = (s.miss || 0) + 1;
+    if (s.miss >= 2) { bumpLevel(topic, -1); s.miss = 0; }
+  }
   s.due = addDays(interval); s.n = (s.n || 0) + 1;
   study.srs[key] = s;
   (Array.isArray(errs) ? errs : []).slice(0, 4).forEach(t => {
@@ -831,6 +861,7 @@ function recordReview(topic, correct, errs) {
 }
 function applyMeta(meta) {
   if (!meta || typeof meta !== 'object') return;
+  if (meta.topic) { session.lastTopic = String(meta.topic).slice(0, 60); saveSession(); }
   if (meta.kind === 'task') {
     addBank('task', meta.topic, meta.task);
     if (meta.source) addBank('source', meta.topic, meta.source);
@@ -869,7 +900,7 @@ function topErrors() {
   return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 5);
 }
 function updateStudyBadge() {
-  const n = dueTopics().length, b = $('#stBadge');
+  const n = dueTopics().length + (dueCards().length ? 1 : 0), b = $('#stBadge');
   if (!b) return;
   b.hidden = !n; b.textContent = n;
 }
@@ -916,7 +947,7 @@ function renderStudy() {
   due.forEach(s => b.append(mkRow(s.name, dueLabel(s), 'Powtórz', () => {
     if (busy) { toast('Poczekaj na odpowiedź korepetytora.'); return; }
     hideDlg(studyDlg);
-    send('Powtórka tematu „' + s.name + '". Daj mi nowe zadanie tego typu.', 'auto');
+    newTask({ topic: s.name });
   })));
 
   sectionTitle(b, 'Najczęstsze błędy');
@@ -929,6 +960,11 @@ function renderStudy() {
     r.append(l, bar, c); b.append(r);
   });
 
+  sectionTitle(b, 'Fiszki i notatki');
+  const dc = dueCards().length;
+  b.append(mkRow('Fiszki: ' + study.cards.length, dc ? 'Do powtórki dziś: ' + dc : 'Na dziś nic do powtórki', dc ? 'Ćwicz' : null, () => openCards()));
+  b.append(mkRow('Zrób quiz i fiszki ze zdjęć notatek', null, 'Z notatek', () => openNotes()));
+
   const topics = Object.values(study.srs).sort((a, c) => a.name.localeCompare(c.name, 'pl'));
   if (topics.length) {
     sectionTitle(b, 'Opanowanie tematów');
@@ -939,7 +975,7 @@ function renderStudy() {
   }
   if (study.tests.length) {
     sectionTitle(b, 'Sprawdziany');
-    study.tests.slice().reverse().slice(0, 5).forEach(t => b.append(mkRow('Ocena ' + t.grade + ' · ' + t.title, t.total + ' / ' + t.max + ' pkt · ' + t.date)));
+    study.tests.slice().reverse().slice(0, 5).forEach(t => b.append(mkRow('Ocena ' + t.grade + ' · ' + t.title, t.total + ' / ' + t.max + ' pkt · ' + t.date + (t.guess != null ? ' · obstawiałeś ' + t.guess : ''))));
   }
   const bk = el('p', 'dlempty'); bk.style.marginTop = '14px';
   bk.textContent = 'Baza zadań: ' + study.bank.length + ' (z czatu i sprawdzianów).';
@@ -979,11 +1015,12 @@ function parseJson(t) {
     throw new Error('Nie udało się odczytać odpowiedzi modelu. Spróbuj ponownie.');
   }
 }
-async function jsonCall(system, contents) {
-  testCtl = new AbortController();
+async function jsonCall(system, contents, signal) {
+  const ctl = signal ? null : new AbortController();
+  if (ctl) testCtl = ctl;
   const payload = { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.4, responseMimeType: 'application/json' } };
-  try { const r = await callApi(payload, () => {}, testCtl.signal); return parseJson(r.text); }
-  finally { testCtl = null; }
+  try { const r = await callApi(payload, () => {}, signal || ctl.signal); return parseJson(r.text); }
+  finally { if (ctl) testCtl = null; }
 }
 const clampInt = (v, lo, hi, d) => { v = Math.round(Number(v)); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 
@@ -1012,7 +1049,7 @@ $('#formSetup').addEventListener('submit', e => {
 function buildTestPrompt(topic, count) {
   const bank = study.bank.slice(-25).map((b, i) => (i + 1) + '. [' + (b.topic || 'bez tematu') + '] ' + (b.kind === 'source' ? '(zadanie od nauczyciela) ' : b.solved ? '(zrobione) ' : '(niezrobione) ') + b.text.slice(0, 220)).join('\n');
   const te = topErrors().map(e => e[0]).join(', ');
-  return 'Temat i poziom podany przez ucznia: ' + topic + '\nLiczba zadań: ' + count + deadlinesContext() +
+  return 'Temat i poziom podany przez ucznia: ' + topic + '\nPoziom ucznia w tym temacie (1–5): ' + levelOf(topic.split(',')[0]) + '\nLiczba zadań: ' + count + deadlinesContext() +
     (te ? '\nTypowe błędy ucznia: ' + te + '.' : '') +
     '\n\nBaza zadań ucznia:\n' + (bank || '(pusta)');
 }
@@ -1028,6 +1065,14 @@ async function startTest(topic, count) {
       text: String(t.text), answer: String(t.answer || ''), rubric: String(t.rubric || '')
     }));
     if (!tasks.length) throw new Error('Model nie zwrócił zadań. Spróbuj ponownie.');
+    for (let i = 0; i < tasks.length; i++) {
+      setLoadStatus('Sprawdzam poprawność zadań (' + (i + 1) + '/' + tasks.length + ')…');
+      if (!(await verifyTask(tasks[i]))) {
+        setLoadStatus('Poprawiam zadanie ' + (i + 1) + '…');
+        const r = await makeVerifiedTask({ topic: tasks[i].topic, level: levelOf(tasks[i].topic), direction: 0 }, setLoadStatus);
+        tasks[i] = Object.assign({}, tasks[i], { text: r.text, answer: r.answer, rubric: r.rubric || tasks[i].rubric });
+      }
+    }
     study.test = { id: uid(), title: String(data.title || ('Sprawdzian: ' + topic)).slice(0, 80), topic, tasks, status: 'open', created: ymd(new Date()) };
     saveStudy(); testImages = [];
     renderTest();
@@ -1038,22 +1083,25 @@ async function startTest(topic, count) {
 }
 
 /* ---------- Sprawdzian: ekrany ---------- */
-function testHead(title) {
+function testHead(title, dlg) {
   const h = el('div', 'thead'), t = el('h3'), x = el('button', 'ghost icon');
   t.textContent = title;
   x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Zamknij');
-  x.addEventListener('click', () => hideDlg(tsDlg));
+  x.addEventListener('click', () => hideDlg(dlg || tsDlg));
   h.append(t, x); return h;
 }
-function renderTestLoading(msg) {
-  const b = $('#tsBody'); b.innerHTML = '';
+let loadStatusEl = null;
+function renderLoading(b, msg) {
+  b.innerHTML = '';
   const w = el('div', 'tload');
   w.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
-  const p = el('p'); p.textContent = msg;
+  const p = el('p'); p.textContent = msg; loadStatusEl = p;
   const c = el('button', 'ghost'); c.type = 'button'; c.textContent = 'Anuluj';
   c.addEventListener('click', () => { if (testCtl) testCtl.abort(); });
   w.append(p, c); b.append(w);
 }
+const renderTestLoading = msg => renderLoading($('#tsBody'), msg);
+const setLoadStatus = s => { if (loadStatusEl) loadStatusEl.textContent = s; };
 function renderTestError(err, retry) {
   const b = $('#tsBody'); b.innerHTML = '';
   b.append(testHead('Sprawdzian'));
@@ -1096,6 +1144,13 @@ function renderTest() {
   go.addEventListener('click', gradeTest);
   const del = el('button', 'danger'); del.type = 'button'; del.textContent = 'Usuń sprawdzian';
   del.addEventListener('click', () => { if (!confirm('Usunąć ten sprawdzian?')) return; study.test = null; saveStudy(); hideDlg(tsDlg); });
+  const gl = el('label', 'field'); gl.style.marginTop = '12px';
+  const gs = el('span'); gs.textContent = 'Ile punktów zdobędziesz? (z ' + sum + ', opcjonalnie)';
+  const gi = el('input'); gi.type = 'number'; gi.min = '0'; gi.max = String(sum); gi.inputMode = 'numeric'; gi.placeholder = 'Twoja prognoza';
+  gi.value = t.guess == null ? '' : t.guess;
+  gi.addEventListener('change', () => { t.guess = gi.value === '' ? null : clamp(Number(gi.value) || 0, 0, sum); gi.value = t.guess == null ? '' : t.guess; saveStudy(); });
+  const gm = el('small'); gm.textContent = 'Porównamy to z wynikiem. Dzięki temu zobaczysz, czy dobrze oceniasz swoją wiedzę.';
+  gl.append(gs, gi, gm); b.append(gl);
   const row = el('div', 'tbtns'); row.style.marginTop = '12px'; row.append(add, go);
   b.append(row);
   const row2 = el('div', 'tbtns'); row2.append(del); b.append(row2);
@@ -1147,7 +1202,7 @@ async function gradeTest() {
       const bi = addBank('task', k.topic, k.text);
       if (bi) bi.solved = it.points >= it.max;
     });
-    study.tests.push({ date: ymd(new Date()), title: t.title, total, max, grade: t.result.grade.n });
+    study.tests.push({ date: ymd(new Date()), title: t.title, total, max, grade: t.result.grade.n, guess: t.guess == null ? null : t.guess });
     if (study.tests.length > 20) study.tests = study.tests.slice(-20);
     testImages = [];
     saveStudy();
@@ -1167,6 +1222,14 @@ function renderResult(b, t) {
   g.querySelector('.gn').textContent = r.grade.name;
   g.querySelector('small').textContent = r.total + ' / ' + r.max + ' pkt · ' + r.pct + '%';
   b.append(g);
+  if (t.guess != null) {
+    const d = t.guess - r.total, gc = el('div', 'guess');
+    gc.textContent = 'Obstawiałeś ' + t.guess + ' pkt, zdobyłeś ' + r.total + '. ' +
+      (Math.abs(d) <= 1 ? 'Bardzo trafnie oceniasz swoją wiedzę.' :
+       d > 0 ? 'Przeceniłeś się o ' + d + ' pkt. Zobacz, które zadania wydawały się łatwiejsze, niż były.' :
+       'Niedoceniłeś się o ' + (-d) + ' pkt. Umiesz więcej, niż myślisz.');
+    b.append(gc);
+  }
   if (r.summary) { const s = el('div', 'tcard'); s.innerHTML = renderRich(r.summary); b.append(s); }
   t.tasks.forEach((k, i) => {
     const it = r.items[i];
@@ -1198,6 +1261,302 @@ function discussTest() {
   send('Omów ze mną mój sprawdzian „' + t.title + '" (ocena ' + r.grade.n + ').', 'auto', ctx);
 }
 
+/* ---------- Generator zadań z kontrolą poprawności ---------- */
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const levelOf = t => clamp(Number(study.levels[topicKey(t)]) || 2, 1, 5);
+function bumpLevel(t, d) { const k = topicKey(t); if (!k) return; study.levels[k] = clamp(levelOf(t) + d, 1, 5); }
+const LEVEL_DESC = ['', 'poziom 1: podstawowe, jeden krok, proste liczby', 'poziom 2: standardowe, 2–3 kroki, wygodne liczby',
+  'poziom 3: typowe sprawdzianowe, kilka kroków, mniej wygodne liczby', 'poziom 4: trudniejsze, łączy kilka metod albo ma nietypowe sformułowanie',
+  'poziom 5: najtrudniejsze, jak zadanie z gwiazdką: parametr, uogólnienie albo wieloetapowa analiza'];
+
+const TASK_GEN_SYSTEM = `Jesteś doświadczonym nauczycielem, który układa nowe, w pełni poprawne zadanie dla ucznia. Zwróć WYŁĄCZNIE poprawny JSON:
+{"topic":"temat w 1–4 słowach","skill":"jaką konkretną umiejętność ćwiczy zadanie","text":"treść zadania, wzory w LaTeX w $...$","work":"Twoje dokładne obliczenia robocze krok po kroku","answer":"końcowa odpowiedź, krótko","rubric":"jak przyznawać punkty, np. 1 pkt za układ równań, 1 pkt za wynik"}
+Zasady:
+- Jedno zadanie, jednoznaczne, bez rysunków (opisz sytuację słowami), z jedną poprawną odpowiedzią. Dopasuj trudność do podanego poziomu.
+- Zadanie ma się różnić od wszystkich podanych jako już użyte: inna struktura, inne liczby i inny kontekst, a nie tylko podmienione liczby.
+- Zadania z bazy ucznia służą jako wzorzec stylu i poziomu. Możesz zrobić ich trudniejszy wariant, połączyć dwie umiejętności albo dodać nietypowy zwrot, ale poprawność matematyczna ma być taka sama jak we wzorcach.
+- Jeśli podano typowe błędy ucznia, ułóż zadanie, w którym łatwo je popełnić, ale nie zdradzaj tego w treści.
+- Zanim wpiszesz odpowiedź, policz zadanie dokładnie w polu work i sprawdź wynik (np. przez podstawienie lub oszacowanie).
+- Treść po polsku.`;
+
+const TASK_SOLVE_SYSTEM = `Rozwiąż podane zadanie samodzielnie i z najwyższą starannością. Zwróć WYŁĄCZNIE poprawny JSON:
+{"wellPosed":true lub false (czy zadanie jest jednoznaczne, kompletne i ma dokładnie jedną poprawną odpowiedź),"solution":"zwięzłe rozwiązanie krok po kroku, wzory w LaTeX w $...$","answer":"końcowa odpowiedź, krótko"}
+Policz wszystko dokładnie i sprawdź wynik przez podstawienie lub inną metodę.`;
+
+const TASK_CMP_SYSTEM = `Porównujesz dwie odpowiedzi do tego samego zadania. Uznaj je za równoważne, jeśli oznaczają ten sam wynik (np. 1/2 i 0,5, różne postacie tego samego wyrażenia, te same jednostki po przeliczeniu). Zwróć WYŁĄCZNIE JSON: {"equal":true lub false}`;
+
+const normAns = s => String(s || '').toLowerCase().replace(/\$|\\,|\\;|\\!|\\left|\\right|\s+/g, '').replace(/\.$/, '').replace(/,/g, '.');
+const sameAnswer = (a, b) => normAns(a) === normAns(b);
+
+async function answersMatch(text, a, b, signal) {
+  if (sameAnswer(a, b)) return true;
+  const c = await jsonCall(TASK_CMP_SYSTEM, [{ role: 'user', parts: [{ text: 'Zadanie:\n' + text + '\n\nOdpowiedź A: ' + a + '\nOdpowiedź B: ' + b }] }], signal);
+  return c.equal === true;
+}
+async function verifyTask(k, signal) {
+  const v = await jsonCall(TASK_SOLVE_SYSTEM, [{ role: 'user', parts: [{ text: 'Zadanie:\n' + k.text }] }], signal);
+  if (v.wellPosed === false || !v.answer) return false;
+  return answersMatch(k.text, k.answer, v.answer, signal);
+}
+
+function buildTaskPrompt(topic, level, direction) {
+  const k = topicKey(topic);
+  const same = study.bank.filter(b => b.kind !== 'source' && topicKey(b.topic) === k);
+  const seeds = same.slice(-5).map((b, i) => (i + 1) + '. ' + b.text.slice(0, 260)).join('\n');
+  const used = same.slice(-12).map(b => '- ' + b.text.slice(0, 130)).join('\n');
+  const errs = Array.from(new Set(study.errors.filter(e => topicKey(e.topic) === k).map(e => e.type))).slice(0, 4).join(', ');
+  return 'Temat: ' + topic + '\nPoziom trudności: ' + LEVEL_DESC[level] +
+    (direction > 0 ? '\nUczeń uznał poprzednie zadania za zbyt łatwe: zrób wyraźnie trudniejsze.' : direction < 0 ? '\nUczeń uznał poprzednie zadania za zbyt trudne: zrób łatwiejsze.' : '') +
+    (errs ? '\nTypowe błędy ucznia w tym temacie: ' + errs : '') +
+    '\n\nWzorce z bazy ucznia:\n' + (seeds || '(brak)') + '\n\nZadania już użyte, nie powtarzaj ich:\n' + (used || '(brak)');
+}
+
+async function makeVerifiedTask(o, setStatus, signal) {
+  const say = setStatus || (() => {});
+  for (let a = 1; a <= 3; a++) {
+    say(a === 1 ? 'Układam zadanie…' : 'Układam inne zadanie (' + a + '/3)…');
+    const g = await jsonCall(TASK_GEN_SYSTEM, [{ role: 'user', parts: [{ text: buildTaskPrompt(o.topic, o.level, o.direction || 0) }] }], signal);
+    const text = String(g.text || '').trim(), answer = String(g.answer || '').trim();
+    if (!text || !answer) continue;
+    say('Sprawdzam poprawność…');
+    const v = await jsonCall(TASK_SOLVE_SYSTEM, [{ role: 'user', parts: [{ text: 'Zadanie:\n' + text }] }], signal);
+    if (v.wellPosed === false || !v.answer) continue;
+    if (await answersMatch(text, answer, v.answer, signal)) {
+      return { topic: String(g.topic || o.topic).slice(0, 60), skill: String(g.skill || ''), text, answer, solution: String(v.solution || ''), rubric: String(g.rubric || ''), level: o.level };
+    }
+  }
+  throw new Error('Nie udało się ułożyć zadania, które przeszło kontrolę poprawności. Spróbuj ponownie.');
+}
+
+function lastTopic() {
+  if (session.lastTopic) return session.lastTopic;
+  for (let i = study.bank.length - 1; i >= 0; i--) if (study.bank[i].topic) return study.bank[i].topic;
+  return '';
+}
+function pickTopic() {
+  const due = dueTopics();
+  if (due.length) return due[0];
+  const all = Object.values(study.srs);
+  if (!all.length) return null;
+  const errs = {};
+  study.errors.forEach(e => { const k = topicKey(e.topic); errs[k] = (errs[k] || 0) + 1; });
+  const score = s => (errs[topicKey(s.name)] || 0) * 2 + (5 - Math.min(s.stage, 5));
+  const top = all.slice().sort((a, b) => score(b) - score(a)).slice(0, 3);
+  return top[Math.floor(Math.random() * top.length)];
+}
+
+async function newTask(opts) {
+  opts = opts || {};
+  if (busy) return;
+  if (!hasConnection()) { toast('Najpierw dodaj klucz API w ustawieniach.'); openSettings(); return; }
+  let topic = opts.topic, typed = '';
+  if (!topic) { typed = input.value.trim(); if (typed) { topic = typed; input.value = ''; autosize(); } }
+  if (!topic && opts.delta) topic = lastTopic();
+  if (!topic) { const pk = pickTopic(); topic = pk && pk.name; }
+  if (!topic) topic = lastTopic();
+  if (!topic) { toast('Wpisz temat w polu wiadomości albo wyślij zdjęcie zadania od nauczyciela.'); return; }
+  if (opts.delta) { bumpLevel(topic, opts.delta); saveStudy(); }
+  const level = levelOf(topic);
+  const label = opts.delta > 0 ? 'Trudniejsze zadanie' : opts.delta < 0 ? 'Łatwiejsze zadanie' : 'Nowe zadanie';
+  const um = { id: uid(), role: 'user', text: label + (opts.topic || typed ? ': ' + topic : ''), images: [], mode: 'auto', ts: Date.now() };
+  session.messages.push(um); saveSession();
+  if (chat.querySelector('.empty')) chat.innerHTML = '';
+  const uel = msgEl(um); chat.append(uel);
+  removeErrors(); setBusy(true); abortCtl = new AbortController();
+  const wrap = el('div', 'msg bot'), bub = el('div', 'bubble'), body = el('div', 'body');
+  body.innerHTML = '<span class="dots"><i></i><i></i><i></i></span><div class="st">Układam zadanie…</div>';
+  bub.append(body); wrap.append(bub); chat.append(wrap); scrollBottom(true);
+  const st = body.querySelector('.st');
+  let ok = false;
+  try {
+    const r = await makeVerifiedTask({ topic, level, direction: opts.delta || 0 }, s => { st.textContent = s; }, abortCtl.signal);
+    const text = '**Zadanie** · temat: ' + r.topic + ' · poziom ' + level + '/5\n\n' + r.text +
+      '\n\nRozwiąż w zeszycie i wyślij zdjęcie. Gdy będzie za łatwe albo za trudne, użyj przycisków „Trudniejsze" i „Łatwiejsze".';
+    const am = { id: uid(), role: 'assistant', text, key: { topic: r.topic, answer: r.answer, solution: r.solution }, ts: Date.now() };
+    session.messages.push(am); session.lastTopic = r.topic; saveSession();
+    addBank('task', r.topic, r.text, { level, answer: r.answer });
+    saveStudy();
+    wrap.replaceWith(msgEl(am)); ok = true;
+  } catch (e) {
+    wrap.remove();
+    if (e.name !== 'AbortError') {
+      const box = el('div', 'err'), p = el('p'), rb = el('button');
+      p.textContent = e.message || 'Coś poszło nie tak.'; rb.type = 'button'; rb.textContent = 'Spróbuj ponownie';
+      rb.addEventListener('click', () => { box.remove(); newTask({ topic }); });
+      box.append(p, rb); chat.append(box);
+    }
+  }
+  if (!ok) {
+    const i = session.messages.indexOf(um);
+    if (i >= 0) { session.messages.splice(i, 1); saveSession(); }
+    uel.remove();
+    if (!session.messages.length && !chat.querySelector('.err')) renderAll();
+  }
+  scrollBottom(true);
+  abortCtl = null; setBusy(false);
+}
+
+/* ---------- Notatki: quiz i fiszki ---------- */
+const ntDlg = $('#dlgNotes');
+const NOTES_SYSTEM = `Dostajesz zdjęcia notatek ucznia z lekcji. Opieraj się wyłącznie na tym, co jest w notatkach, nie dodawaj faktów spoza nich. Zwróć WYŁĄCZNIE poprawny JSON:
+{"topic":"temat w 1–4 słowach","cards":[{"q":"pytanie lub hasło","a":"krótka odpowiedź"}],"quiz":[{"q":"pytanie","options":["opcja","opcja","opcja","opcja"],"correct":indeks poprawnej opcji 0–3,"explain":"1–2 zdania, dlaczego ta odpowiedź jest poprawna"}]}
+Zasady: 6–10 fiszek i dokładnie 5 pytań quizu. Pytaj o definicje, zasady, wzory i proste przykłady. Obliczenia w quizie tylko proste i dokładnie sprawdzone. Dokładnie jedna opcja jest poprawna, pozostałe wiarygodne, ale błędne. Wzory w LaTeX w $...$. Po polsku. Jeśli notatki są nieczytelne albo puste, zwróć {"error":"krótki opis problemu"}.`;
+let notesImages = [], quiz = null, cardQueue = [], cardShown = false;
+
+const dueCards = () => { const t = ymd(new Date()); return study.cards.filter(c => c.due <= t); };
+
+function openNotes() {
+  hideDlg(studyDlg);
+  notesImages = [];
+  renderNotes();
+  showDlg(ntDlg);
+}
+function renderNotes() {
+  const b = $('#ntBody'); b.innerHTML = '';
+  b.append(testHead('Quiz i fiszki z notatek', ntDlg));
+  const info = el('p', 'sub');
+  info.textContent = 'Zrób zdjęcia notatek z lekcji (do 6). Powstanie krótki quiz oraz fiszki do powtórek.';
+  b.append(info);
+  const strip = el('div', 'strip');
+  notesImages.forEach((src, i) => {
+    const th = el('div', 'thumb'), im = new Image(), x = el('button');
+    im.src = src; im.alt = 'Notatka ' + (i + 1);
+    x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Usuń zdjęcie ' + (i + 1));
+    x.addEventListener('click', () => { notesImages.splice(i, 1); renderNotes(); });
+    th.append(im, x); strip.append(th);
+  });
+  b.append(strip);
+  const add = el('button', 'ghost'); add.type = 'button'; add.textContent = 'Dodaj zdjęcia';
+  add.addEventListener('click', () => $('#ntFile').click());
+  const go = el('button', 'primary'); go.type = 'button'; go.textContent = 'Utwórz quiz i fiszki'; go.disabled = !notesImages.length;
+  go.addEventListener('click', makeFromNotes);
+  const row = el('div', 'tbtns'); row.append(add, go); b.append(row);
+}
+$('#ntFile').addEventListener('change', async e => {
+  const files = Array.from(e.target.files || []).filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+  e.target.value = '';
+  const room = 6 - notesImages.length;
+  if (room <= 0) { toast('Maksymalnie 6 zdjęć.'); return; }
+  if (files.length > room) toast('Dodano tylko ' + room + ' zdjęć (limit 6).');
+  for (const f of files.slice(0, room)) {
+    try { notesImages.push(await compress(f)); renderNotes(); }
+    catch (err) { toast('Nie udało się wczytać zdjęcia: ' + f.name); }
+  }
+});
+
+function notesError(err, retry) {
+  const b = $('#ntBody'); b.innerHTML = '';
+  b.append(testHead('Quiz i fiszki z notatek', ntDlg));
+  const box = el('div', 'err'), p = el('p'), r = el('button');
+  p.textContent = err.message || 'Coś poszło nie tak.'; r.type = 'button'; r.textContent = 'Wróć';
+  r.addEventListener('click', retry); box.append(p, r); b.append(box);
+}
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+async function makeFromNotes() {
+  if (!notesImages.length) return;
+  if (!hasConnection()) { toast('Najpierw dodaj klucz API w ustawieniach.'); openSettings(); return; }
+  renderLoading($('#ntBody'), 'Czytam notatki…');
+  try {
+    const parts = notesImages.map(src => ({ inlineData: { mimeType: 'image/jpeg', data: src.slice(src.indexOf(',') + 1) } }));
+    parts.push({ text: 'Notatki ucznia. Przygotuj fiszki i quiz.' });
+    const d = await jsonCall(NOTES_SYSTEM, [{ role: 'user', parts }]);
+    if (d.error) throw new Error('Nie da się z tego zrobić quizu: ' + String(d.error).slice(0, 200));
+    const topic = String(d.topic || 'Notatki').slice(0, 60), today = ymd(new Date());
+    (Array.isArray(d.cards) ? d.cards : []).filter(c => c && c.q && c.a).slice(0, 12).forEach(c =>
+      study.cards.push({ id: uid(), topic, q: String(c.q), a: String(c.a), box: 0, due: today }));
+    if (study.cards.length > 200) study.cards = study.cards.slice(-200);
+    saveStudy();
+    const items = (Array.isArray(d.quiz) ? d.quiz : []).filter(q => q && q.q && Array.isArray(q.options) && q.options.length === 4 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < 4).slice(0, 5);
+    if (!items.length) { renderNotesDone(topic, null); return; }
+    quiz = { topic, items, i: 0, score: 0 };
+    renderQuiz();
+  } catch (e) {
+    if (e.name === 'AbortError') { renderNotes(); return; }
+    notesError(e, renderNotes);
+  }
+}
+function renderQuiz() {
+  const b = $('#ntBody'); b.innerHTML = '';
+  b.append(testHead('Quiz: ' + quiz.topic, ntDlg));
+  if (quiz.i >= quiz.items.length) { renderNotesDone(quiz.topic, quiz); return; }
+  const q = quiz.items[quiz.i];
+  const card = el('div', 'tcard'), h = el('h5'), qb = el('div');
+  h.textContent = 'Pytanie ' + (quiz.i + 1) + ' z ' + quiz.items.length;
+  qb.innerHTML = renderRich(q.q); card.append(h, qb); b.append(card);
+  const opts = shuffle(q.options.map((t, i) => ({ t: String(t), ok: i === q.correct })));
+  const fb = el('div');
+  const btns = opts.map(o => {
+    const x = el('button', 'opt'); x.type = 'button'; x.innerHTML = renderRich(o.t);
+    x.addEventListener('click', () => {
+      btns.forEach((y, j) => { y.disabled = true; if (opts[j].ok) y.classList.add('ok'); });
+      if (o.ok) quiz.score++; else x.classList.add('bad');
+      const ex = el('div', 'tcard'); ex.innerHTML = renderRich((o.ok ? 'Dobrze. ' : 'Nie tym razem. ') + String(q.explain || ''));
+      const nx = el('button', 'primary'); nx.type = 'button'; nx.textContent = quiz.i + 1 < quiz.items.length ? 'Dalej' : 'Zobacz wynik';
+      nx.addEventListener('click', () => { quiz.i++; renderQuiz(); });
+      fb.append(ex, nx); fb.scrollIntoView({ block: 'nearest' });
+    });
+    b.append(x); return x;
+  });
+  b.append(fb);
+}
+function renderNotesDone(topic, qz) {
+  const b = $('#ntBody'); b.innerHTML = '';
+  b.append(testHead('Gotowe', ntDlg));
+  const c = el('div', 'tcard'), n = study.cards.filter(x => x.topic === topic).length;
+  let msg = 'Zapisałem fiszki z tematu „' + topic + '" (razem w tym temacie: ' + n + ').';
+  if (qz) {
+    msg = 'Wynik quizu: ' + qz.score + ' z ' + qz.items.length + '. ' + msg;
+    recordReview(topic, qz.score >= Math.ceil(qz.items.length * 0.8), []);
+    saveStudy();
+  }
+  c.textContent = msg; b.append(c);
+  const row = el('div', 'tbtns');
+  const f = el('button', 'primary'); f.type = 'button'; f.textContent = 'Ćwicz fiszki'; f.addEventListener('click', openCards);
+  const z = el('button', 'ghost'); z.type = 'button'; z.textContent = 'Zamknij'; z.addEventListener('click', () => hideDlg(ntDlg));
+  row.append(f, z); b.append(row);
+}
+
+/* ---------- Fiszki ---------- */
+function openCards() {
+  cardQueue = dueCards().slice(0, 20);
+  if (!cardQueue.length) { toast('Na dziś nie ma fiszek do powtórki.'); return; }
+  hideDlg(studyDlg); cardShown = false;
+  renderCard(); showDlg(ntDlg);
+}
+function renderCard() {
+  const b = $('#ntBody'); b.innerHTML = '';
+  b.append(testHead('Fiszki', ntDlg));
+  if (!cardQueue.length) {
+    const c = el('div', 'tcard'); c.textContent = 'Koniec na dziś. Kolejne fiszki wrócą według harmonogramu.'; b.append(c);
+    const z = el('button', 'primary'); z.type = 'button'; z.textContent = 'Zamknij'; z.addEventListener('click', () => hideDlg(ntDlg)); b.append(z);
+    return;
+  }
+  const c = cardQueue[0], card = el('div', 'tcard'), h = el('h5'), q = el('div');
+  h.textContent = c.topic + ' · zostało ' + cardQueue.length;
+  q.innerHTML = renderRich(c.q); card.append(h, q);
+  if (cardShown) { const a = el('div', 'cm'); a.innerHTML = renderRich(c.a); card.append(a); }
+  b.append(card);
+  const row = el('div', 'tbtns');
+  if (!cardShown) {
+    const s = el('button', 'primary'); s.type = 'button'; s.textContent = 'Pokaż odpowiedź';
+    s.addEventListener('click', () => { cardShown = true; renderCard(); }); row.append(s);
+  } else {
+    const no = el('button', 'ghost'); no.type = 'button'; no.textContent = 'Jeszcze nie';
+    const yes = el('button', 'primary'); yes.type = 'button'; yes.textContent = 'Umiem';
+    yes.addEventListener('click', () => {
+      c.due = addDays(c.box >= INTERVALS.length ? 30 : INTERVALS[c.box]); c.box++;
+      cardQueue.shift(); cardShown = false; saveStudy(); renderCard();
+    });
+    no.addEventListener('click', () => {
+      c.box = 0; c.due = addDays(1);
+      cardQueue.push(cardQueue.shift()); cardShown = false; saveStudy(); renderCard();
+    });
+    row.append(no, yes);
+  }
+  b.append(row);
+}
+
 /* ---------- Budowanie zapytania ---------- */
 function buildPayload() {
   const contents = [];
@@ -1216,6 +1575,7 @@ function buildPayload() {
       if (m.removed) text += (text ? '\n\n' : '') + '[Uwaga: ' + m.removed + ' zdjęć z tej wiadomości usunięto z historii z powodu limitu pamięci.]';
       if (!text && parts.length) text = 'Oto zdjęcie.';
     }
+    if (role === 'model' && m.key) text += '\n\n[KLUCZ, widoczny tylko dla Ciebie, nie ujawniaj go uczniowi. Temat: ' + (m.key.topic || '') + '. Odpowiedź: ' + m.key.answer + '. Rozwiązanie: ' + m.key.solution + ']';
     if (text) parts.push({ text });
     if (!parts.length) continue;
     const prev = contents[contents.length - 1];
@@ -1449,7 +1809,12 @@ $('#btnAttach').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', async () => { await addFiles(fileInput.files); fileInput.value = ''; });
 
 document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
-  const q = QUICK[c.dataset.q];
+  const kind = c.dataset.q;
+  if (kind === 'newtask') { newTask({}); return; }
+  if (kind === 'harder') { newTask({ delta: 1 }); return; }
+  if (kind === 'easier') { newTask({ delta: -1 }); return; }
+  if (kind === 'notes') { openNotes(); return; }
+  const q = QUICK[kind];
   if (!q) return;
   if (c.dataset.q === 'test') { openSetup(); return; }
   if (c.dataset.q === 'plan' && !deadlines.length) { toast('Najpierw dodaj termin kartkówki lub sprawdzianu.'); openDeadlines(); return; }
