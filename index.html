@@ -333,6 +333,27 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
 .fmform input,.fmform textarea{display:block;width:100%;flex:none;max-height:none;margin-bottom:8px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:16px/1.4 var(--sans)}
 .fmact{display:flex;gap:8px;margin-top:8px}
 .fmact .ghost.icon{padding:4px 10px;font-size:17px}
+.ghost[aria-pressed="true"]{background:var(--chalk);color:var(--chalk-ink);border-color:var(--chalk)}
+.dtabs{display:flex;margin:8px 0 12px}
+.dtabs button{flex:1}
+.phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.phcell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.phcell img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:var(--panel2)}
+.phtag{font-size:11px;color:var(--muted)}
+.phact{display:flex;gap:4px}
+.phact button{flex:1;font-size:12px;padding:5px 2px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+.imgs .ph-missing{width:96px;height:96px;border-radius:10px;border:1px dashed var(--line);display:grid;place-items:center;font-size:11px;color:var(--muted);text-align:center;padding:4px}
+dialog.board{overflow:hidden;overscroll-behavior:none}
+.bd{height:100%;display:flex;flex-direction:column;gap:8px;touch-action:manipulation;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-right,0px) + 12px) calc(env(safe-area-inset-bottom,0px) + 12px) calc(env(safe-area-inset-left,0px) + 12px)}
+.bd-top,.bd-tools,.bd-act{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bd-sp{flex:1}
+.bd-page{font-weight:600}
+.bd-act .primary{flex:1;min-width:0}
+.bd-wrap{flex:1;min-height:0;position:relative;background:#fff;border-radius:12px;overflow:hidden;touch-action:none}
+.bd-wrap.g1{background-image:linear-gradient(#cfd8e6 1px,transparent 1px),linear-gradient(90deg,#cfd8e6 1px,transparent 1px);background-size:28px 28px}
+.bd-wrap.g2{background-image:repeating-linear-gradient(#cfd8e6 0 1px,transparent 1px 36px)}
+#bdCanvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #lightbox{background:transparent;border:0;width:auto;max-width:96vw;overflow:visible}
 #lightbox img{display:block;max-width:96vw;max-height:88dvh;border-radius:12px;margin:auto}
 
@@ -352,6 +373,10 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
 <header class="top">
   <h1>Korepetytor</h1>
   <button class="tpill" id="timerPill" type="button" hidden aria-label="Minutnik"><span class="tmdisp">25:00</span></button>
+  <button class="ghost icon" id="btnPhotos" type="button" aria-label="Zdjęcia sesji">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+    <span class="badge" id="phBadge" hidden></span>
+  </button>
   <button class="ghost icon" id="btnSessions" type="button" aria-label="Sesje">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
   </button>
@@ -369,11 +394,22 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
 </header>
 
 <div class="dback" id="drawerBack"></div>
-<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Sesje">
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Sesje i zdjęcia">
   <div class="dhead"><h3>Sesje</h3><button class="ghost icon" id="ssClose" type="button" aria-label="Zamknij">×</button></div>
-  <p class="sub" id="ssCat"></p>
-  <div class="dbtns"><button class="primary" id="ssNew" type="button">+ Nowa sesja</button><button class="ghost" id="ssSum" type="button">Podsumuj sesję</button></div>
-  <div id="ssBody"></div>
+  <div class="seg dtabs" id="dTabs" role="group" aria-label="Widok panelu">
+    <button type="button" data-tab="sessions" aria-pressed="true">Sesje</button>
+    <button type="button" data-tab="photos" aria-pressed="false">Zdjęcia</button>
+  </div>
+  <div id="paneSessions">
+    <p class="sub" id="ssCat"></p>
+    <div class="dbtns"><button class="primary" id="ssNew" type="button">+ Nowa sesja</button><button class="ghost" id="ssSum" type="button">Podsumuj sesję</button></div>
+    <div id="ssBody"></div>
+  </div>
+  <div id="panePhotos" hidden>
+    <p class="sub" id="phCount"></p>
+    <div class="phgrid" id="phGrid"></div>
+    <p class="dlempty" id="phEmpty" hidden>Zdjęcia, które wyślesz w tej sesji, pojawią się tutaj.</p>
+  </div>
 </aside>
 
 <main id="chat" aria-live="polite"></main>
@@ -405,6 +441,9 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
   <div class="composer">
     <button class="round" id="btnAttach" type="button" aria-label="Dodaj zdjęcia">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
+    <button class="round" id="btnBoard" type="button" aria-label="Tablica do pisania">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
     </button>
     <textarea id="input" rows="1" placeholder="Napisz lub opisz zadanie…" aria-label="Wiadomość"></textarea>
     <button class="round go" id="btnSend" type="button" aria-label="Wyślij">
@@ -449,7 +488,8 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
     <div class="field">
       <span>Kopia zapasowa</span>
       <div class="keyrow"><button class="ghost" type="button" id="btnExport">Eksportuj</button><button class="ghost" type="button" id="btnImport">Importuj</button></div>
-      <small>Plik zawiera sesje, bazę zadań i postępy z obu kategorii (bez klucza API). Przydaje się przy zmianie telefonu.</small>
+      <label class="chk"><input type="checkbox" id="expPhotos"><span>Dołącz zdjęcia (plik będzie dużo większy)</span></label>
+      <small>Plik zawiera sesje, bazę zadań i postępy z obu kategorii (bez klucza API). Zdjęcia są domyślnie pomijane. Przydaje się przy zmianie telefonu.</small>
     </div>
     <input type="file" id="fileImport" accept="application/json,.json" hidden>
 
@@ -536,6 +576,33 @@ dialog.full{inset:0;width:100vw;max-width:100vw;height:var(--vh,100dvh);max-heig
 </dialog>
 
 <dialog id="dlgFormulas" class="full"><div class="tsx" id="fmBody"></div></dialog>
+
+<dialog id="dlgBoard" class="full board">
+  <div class="bd">
+    <div class="bd-top">
+      <button class="ghost icon" id="bdClose" type="button" aria-label="Zamknij tablicę">×</button>
+      <span class="bd-page" id="bdPage">Strona 1</span>
+      <span class="bd-sp"></span>
+      <button class="ghost" id="bdUndo" type="button">Cofnij</button>
+      <button class="ghost" id="bdClear" type="button">Wyczyść</button>
+    </div>
+    <div class="bd-tools">
+      <div class="seg" id="bdSize" role="group" aria-label="Grubość linii">
+        <button type="button" data-w="2" aria-pressed="false">Cienka</button>
+        <button type="button" data-w="4" aria-pressed="true">Średnia</button>
+        <button type="button" data-w="8" aria-pressed="false">Gruba</button>
+      </div>
+      <button class="ghost" id="bdEraser" type="button" aria-pressed="false">Gumka</button>
+      <button class="ghost" id="bdGrid" type="button">Siatka: brak</button>
+      <button class="ghost" id="bdNext" type="button">Następna strona</button>
+    </div>
+    <div class="bd-wrap" id="bdWrap"><canvas id="bdCanvas"></canvas></div>
+    <div class="bd-act">
+      <button class="ghost" id="bdAttach" type="button">Dołącz jako załącznik</button>
+      <button class="primary" id="bdSend" type="button">Wyślij jako moje rozwiązanie</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="lightbox"><img alt="Powiększone zdjęcie"></dialog>
 
@@ -645,7 +712,7 @@ function catContext() {
 }
 const KEY_SETTINGS = 'korepetytor.settings.v1';
 const KEY_SESSION  = 'korepetytor.session.v1';
-const MAX_IMAGES = 6, MAX_SIDE = 1400, JPEG_Q = 0.72;
+const MAX_IMAGES = 6, MAX_SIDE = 1400, JPEG_Q = 0.72, MAX_CTX_PHOTOS = 12;
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 const MODE_TAGS = {
@@ -748,22 +815,134 @@ deadlines = deadlines.filter(d => d && typeof d.date === 'string' && /^\d{4}-\d{
 deadlines.sort((a, b) => a.date.localeCompare(b.date));
 
 let pending = [];          // zdjęcia (data URL) czekające na wysłanie
+const pendingSrc = new Map(), pendingId = new Map();
+function addPending(src, source, existingId) {
+  pending.push(src); pendingSrc.set(src, source || 'camera');
+  if (existingId) pendingId.set(src, existingId);
+  renderStrip();
+}
 let busy = false;
 let abortCtl = null;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const hasConnection = () => !!(settings.proxy || settings.key);
 
-/* ---------- Zapis z obsługą limitu pamięci ---------- */
-function stripOldestImages() {
-  const all = sessStore.list.slice().sort((a, b) => a.ts - b.ts);
-  for (const s of all) {
-    for (const m of s.messages) {
-      if (m.images && m.images.length) { m.removed = (m.removed || 0) + m.images.length; m.images = []; return true; }
+/* ---------- Zdjęcia w IndexedDB ---------- */
+const PHOTO_DB = 'korepetytor.photos.v1', PHOTO_STORE = 'photos';
+const SRC_LABEL = { camera: 'Aparat lub plik', canvas: 'Tablica', test: 'Sprawdzian' };
+const photoCache = new Map();   // id -> rekord { data, thumb, ... }
+const photoReady = new Promise(resolve => {
+  try {
+    if (!window.indexedDB) { resolve(null); return; }
+    const r = indexedDB.open(PHOTO_DB, 1);
+    r.onupgradeneeded = () => { const s = r.result.createObjectStore(PHOTO_STORE, { keyPath: 'id' }); s.createIndex('sessionId', 'sessionId'); };
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => resolve(null);
+    r.onblocked = () => resolve(null);
+  } catch (e) { resolve(null); }
+});
+function idbReq(mode, fn) {
+  return photoReady.then(db => {
+    if (!db) return Promise.reject(new Error('Baza zdjęć jest niedostępna.'));
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTO_STORE, mode);
+      let rq;
+      try { rq = fn(tx.objectStore(PHOTO_STORE)); } catch (e) { reject(e); return; }
+      tx.oncomplete = () => resolve(rq && 'result' in rq ? rq.result : undefined);
+      tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+    });
+  });
+}
+const photoPut = rec => idbReq('readwrite', s => s.put(rec));
+const photoGet = id => idbReq('readonly', s => s.get(id));
+const photoDel = id => idbReq('readwrite', s => s.delete(id));
+const photosOf = sid => idbReq('readonly', s => s.index('sessionId').getAll(sid));
+const photoClearAll = () => idbReq('readwrite', s => s.clear());
+function photoDelSession(sid) {
+  return photoReady.then(db => {
+    if (!db) return;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTO_STORE, 'readwrite'), st = tx.objectStore(PHOTO_STORE);
+      const rq = st.index('sessionId').openKeyCursor(IDBKeyRange.only(sid));
+      rq.onsuccess = () => { const c = rq.result; if (c) { photoCache.delete(c.primaryKey); st.delete(c.primaryKey); c.continue(); } };
+      tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
+    });
+  }).catch(() => {}).then(() => refreshPhotoBadge());
+}
+function makeThumb(src) {
+  return new Promise(resolve => {
+    const im = new Image();
+    im.onload = () => {
+      const sc = Math.min(1, 220 / Math.max(im.naturalWidth, im.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * sc)); c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.6));
+    };
+    im.onerror = () => resolve('');
+    im.src = src;
+  });
+}
+async function savePhoto(data, sessionId, c, source, ts) {
+  const id = newId();
+  const rec = { id, sessionId, cat: c, source, ts: ts || Date.now(), data, thumb: await makeThumb(data) };
+  await photoPut(rec);
+  photoCache.set(id, rec);
+  refreshPhotoBadge();
+  return id;
+}
+function photoRec(id) {
+  if (photoCache.has(id)) return Promise.resolve(photoCache.get(id));
+  return photoGet(id).then(r => { if (r && r.data) { photoCache.set(id, r); return r; } return null; }).catch(() => null);
+}
+const recentPhotoIds = () => { const all = []; session.messages.forEach(m => (m.photoIds || []).forEach(id => all.push(id))); return all.slice(-MAX_CTX_PHOTOS); };
+const preloadPhotos = () => Promise.all(recentPhotoIds().map(photoRec));
+let badgeTimer = 0;
+function refreshPhotoBadge() {
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(() => {
+    const b = $('#phBadge');
+    if (!b || !session) return;
+    photosOf(session.id).then(r => { b.hidden = !r.length; b.textContent = r.length; }).catch(() => { b.hidden = true; });
+  }, 150);
+}
+async function removePhoto(id) {
+  try { await photoDel(id); } catch (e) { /* ignoruj */ }
+  photoCache.delete(id);
+  let changed = false;
+  sessStore.list.forEach(s => s.messages.forEach(m => {
+    if (m.photoIds && m.photoIds.indexOf(id) >= 0) { m.photoIds = m.photoIds.filter(x => x !== id); m.removed = (m.removed || 0) + 1; changed = true; }
+  }));
+  if (changed) saveSession();
+  renderAll(); renderPhotos();
+}
+async function migrateAllPhotos() {
+  const db = await photoReady;
+  if (!db) return;
+  let curChanged = false;
+  for (const c of Object.keys(CATS)) {
+    const st = c === cat ? sessStore : loadSessions(c);
+    let changed = false;
+    for (const s of st.list) {
+      for (const m of s.messages) {
+        if (Array.isArray(m.images) && m.images.length) {
+          const ids = m.photoIds || [];
+          try {
+            for (const d of m.images) ids.push(await savePhoto(d, s.id, c, 'camera', m.ts));
+            m.photoIds = ids; delete m.images; changed = true;
+          } catch (e) { /* zostaw obrazy w wiadomości */ }
+        }
+      }
+    }
+    if (changed) {
+      if (c === cat) { curChanged = true; saveSession(); }
+      else { try { localStorage.setItem(CATS[c].sess, JSON.stringify(st, (k, v) => k === 'images' ? undefined : v)); } catch (e) { /* ignoruj */ } }
     }
   }
-  return false;
+  if (curChanged) renderAll();
 }
+const plPhotos = n => n === 1 ? 'zdjęcie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'zdjęcia' : 'zdjęć';
+
 function sessionTitle(s) {
   if (s.custom && s.title) return s.title;
   const u = s.messages.find(m => m.role === 'user' && m.text);
@@ -776,10 +955,10 @@ function saveSession() {
   updateSessLabel();
   for (let i = 0; i < 100; i++) {
     try {
-      localStorage.setItem(CATS[cat].sess, JSON.stringify(sessStore));
+      localStorage.setItem(CATS[cat].sess, JSON.stringify(sessStore, (k, v) => k === 'images' ? undefined : v));
       return;
     } catch (e) {
-      if (!stripOldestImages()) { toast('Pamięć przeglądarki jest pełna. Usuń stare sesje.'); return; }
+      toast('Pamięć przeglądarki jest pełna. Usuń stare sesje.'); return;
     }
   }
 }
@@ -939,17 +1118,24 @@ function msgEl(m) {
   if (!bot && MODE_LABELS[m.mode]) {
     const tg = el('span', 'tag'); tg.textContent = MODE_LABELS[m.mode]; bub.append(tg);
   }
-  if (m.images && m.images.length) {
+  const pids = m.photoIds || [], legacy = m.images || [];
+  if (pids.length || legacy.length) {
     const g = el('div', 'imgs');
-    m.images.forEach((src, i) => {
+    legacy.forEach((src, i) => {
       const im = new Image(); im.src = src; im.alt = 'Zdjęcie ' + (i + 1);
-      im.addEventListener('click', () => openLightbox(src));
-      g.append(im);
+      im.addEventListener('click', () => openLightbox(src)); g.append(im);
+    });
+    pids.forEach((id, i) => {
+      const im = new Image(); im.alt = 'Zdjęcie ' + (legacy.length + i + 1); g.append(im);
+      photoRec(id).then(r => {
+        if (r) { im.src = r.thumb || r.data; im.addEventListener('click', () => openLightbox(r.data)); }
+        else { const mi = el('div', 'ph-missing'); mi.textContent = 'Zdjęcie niedostępne'; im.replaceWith(mi); }
+      });
     });
     bub.append(g);
   }
   if (m.removed) {
-    const n = el('div', 'note'); n.textContent = 'Zdjęcia usunięte z historii (limit pamięci): ' + m.removed; bub.append(n);
+    const n = el('div', 'note'); n.textContent = 'Usunięte zdjęcia: ' + m.removed; bub.append(n);
   }
   const body = el('div', 'body'); bub.append(body);
   if (!bot) body.textContent = m.text || '';
@@ -998,6 +1184,7 @@ function renderAll() {
   if (!session.messages.length) chat.append(emptyEl());
   else session.messages.forEach(m => chat.append(msgEl(m)));
   scrollBottom(true);
+  refreshPhotoBadge();
 }
 
 function removeErrors() { chat.querySelectorAll('.err').forEach(e => e.remove()); }
@@ -1045,7 +1232,7 @@ async function addFiles(fileList) {
   if (room <= 0) { toast('Maksymalnie ' + MAX_IMAGES + ' zdjęć w jednej wiadomości.'); return; }
   if (files.length > room) toast('Dodano tylko ' + room + ' z ' + files.length + ' zdjęć (limit ' + MAX_IMAGES + ').');
   for (const f of files.slice(0, room)) {
-    try { pending.push(await compress(f)); renderStrip(); }
+    try { addPending(await compress(f), 'camera'); }
     catch (e) { toast('Nie udało się wczytać zdjęcia: ' + f.name); }
   }
 }
@@ -1670,6 +1857,7 @@ async function gradeTest() {
     });
     study.tests.push({ date: ymd(new Date()), title: t.title, total, max, grade: t.result.grade.n, guess: t.guess == null ? null : t.guess });
     if (study.tests.length > 20) study.tests = study.tests.slice(-20);
+    testImages.slice().reduce((pr, d) => pr.then(() => savePhoto(d, session.id, cat, 'test')), Promise.resolve()).catch(() => {});
     testImages = [];
     saveStudy(); logActivity(t.tasks.length); if (t.exam) timerPause();
     renderTest();
@@ -2064,19 +2252,27 @@ function renderCard() {
 /* ---------- Budowanie zapytania ---------- */
 function buildPayload() {
   const contents = [];
+  const keep = new Set(recentPhotoIds());
   for (const m of session.messages) {
     const role = m.role === 'user' ? 'user' : 'model';
     const parts = [];
+    let skipped = 0;
     (m.images || []).forEach(src => {
       const i = src.indexOf(',');
       parts.push({ inlineData: { mimeType: 'image/jpeg', data: src.slice(i + 1) } });
     });
+    (m.photoIds || []).forEach(id => {
+      const r = photoCache.get(id);
+      if (keep.has(id) && r) parts.push({ inlineData: { mimeType: 'image/jpeg', data: r.data.slice(r.data.indexOf(',') + 1) } });
+      else skipped++;
+    });
+    const missing = (m.removed || 0) + skipped;
     let text = m.text || '';
     if (role === 'user') {
       const tag = MODE_TAGS[m.mode] || '';
       text = [tag, text].filter(Boolean).join('\n\n');
       if (m.ctx) text += (text ? '\n\n' : '') + m.ctx;
-      if (m.removed) text += (text ? '\n\n' : '') + '[Uwaga: ' + m.removed + ' zdjęć z tej wiadomości usunięto z historii z powodu limitu pamięci.]';
+      if (missing) text += (text ? '\n\n' : '') + '[Uwaga: ' + missing + ' zdjęć z tej wiadomości nie jest dostępnych w kontekście (usunięte lub starsze).]';
       if (!text && parts.length) text = 'Oto zdjęcie.';
     }
     if (role === 'model' && m.key) text += '\n\n[KLUCZ, widoczny tylko dla Ciebie, nie ujawniaj go uczniowi. Temat: ' + (m.key.topic || '') + '. Odpowiedź: ' + m.key.answer + '. Rozwiązanie: ' + m.key.solution + ']';
@@ -2187,18 +2383,33 @@ function setBusy(b) {
   document.querySelectorAll('.chip').forEach(c => c.disabled = b);
 }
 
+let sendLock = false, photoWarned = false;
 async function send(text, override, ctx) {
-  if (busy) return;
+  if (busy || sendLock) return;
   text = (text || '').trim();
   if (!text && !pending.length) return;
   if (!hasConnection()) { toast('Najpierw dodaj klucz API w ustawieniach.'); openSettings(); return; }
   let mode = session.mode;
   if (override) mode = override;
-  const m = { id: uid(), role: 'user', text, images: pending.slice(), mode, ts: Date.now() };
-  if (!pending.length && !override) m.mode = 'auto';
+  const sess = session, imgs = pending.slice();
+  const m = { id: uid(), role: 'user', text, photoIds: [], mode, ts: Date.now() };
+  if (!imgs.length && !override) m.mode = 'auto';
   if (ctx) m.ctx = ctx;
+  sendLock = true;
+  try {
+    for (const d of imgs) {
+      const ex = pendingId.get(d);
+      if (ex) { m.photoIds.push(ex); continue; }
+      try { m.photoIds.push(await savePhoto(d, sess.id, cat, pendingSrc.get(d) || 'camera', m.ts)); }
+      catch (e) {
+        (m.images = m.images || []).push(d);
+        if (!photoWarned) { photoWarned = true; toast('Nie można zapisać zdjęć na stałe (brak IndexedDB). Zostaną tylko do końca sesji.', 5200); }
+      }
+    }
+  } finally { sendLock = false; }
+  if (sess !== session) { toast('Sesja została zmieniona. Wyślij wiadomość ponownie.'); return; }
+  pending = []; pendingSrc.clear(); pendingId.clear(); renderStrip();
   session.messages.push(m);
-  pending = []; renderStrip();
   input.value = ''; autosize();
   saveSession();
   if (chat.querySelector('.empty')) chat.innerHTML = '';
@@ -2223,6 +2434,7 @@ async function respond() {
   const paint = () => { raf = 0; body.innerHTML = renderRich(visibleText(full)); scrollBottom(false); };
 
   try {
+    await preloadPhotos();
     const r = await callApi(buildPayload(), t => { full = t; if (!raf) raf = requestAnimationFrame(paint); }, abortCtl.signal);
     full = r.text; finish = r.finish;
   } catch (e) {
@@ -2285,9 +2497,10 @@ $('#formSettings').addEventListener('submit', () => {
   if (!session.messages.length) renderAll();
   toast('Zapisano ustawienia.');
 });
-$('#btnWipe').addEventListener('click', () => {
-  if (!confirm('Usunąć klucz API, ustawienia i całą historię z tej przeglądarki?')) return;
+$('#btnWipe').addEventListener('click', async () => {
+  if (!confirm('Usunąć klucz API, ustawienia, całą historię i zapisane zdjęcia z tej przeglądarki?')) return;
   try { Object.keys(localStorage).filter(k => k.indexOf('korepetytor.') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ignoruj */ }
+  try { await photoClearAll(); } catch (e) { /* brak bazy */ }
   location.reload();
 });
 $('#btnSettings').addEventListener('click', openSettings);
@@ -2353,7 +2566,16 @@ window.addEventListener('load', () => { if (window.katex && !busy) renderAll(); 
 
 /* ---------- Kategorie i zapisane sesje ---------- */
 const drawer = $('#drawer'), dback = $('#drawerBack');
-function openDrawer() { renderSessions(); $('#ssCat').textContent = 'Kategoria: ' + CATS[cat].name; drawer.classList.add('open'); dback.classList.add('open'); drawer.setAttribute('aria-hidden', 'false'); }
+function setDrawerTab(tab) {
+  document.querySelectorAll('#dTabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+  $('#paneSessions').hidden = tab !== 'sessions'; $('#panePhotos').hidden = tab !== 'photos';
+  if (tab === 'photos') renderPhotos(); else renderSessions();
+}
+function openDrawer(tab) {
+  setDrawerTab(tab === 'photos' ? 'photos' : 'sessions');
+  $('#ssCat').textContent = 'Kategoria: ' + CATS[cat].name;
+  drawer.classList.add('open'); dback.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
+}
 function closeDrawer() { drawer.classList.remove('open'); dback.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); }
 const sessDlg = { get open() { return drawer.classList.contains('open'); }, close: closeDrawer, showModal: openDrawer };
 dback.addEventListener('click', closeDrawer);
@@ -2412,7 +2634,8 @@ function renderSessions() {
     const dl = el('button', 'ghost icon'); dl.type = 'button'; dl.textContent = '×'; dl.setAttribute('aria-label', 'Usuń sesję');
     dl.addEventListener('click', () => {
       if (busy) { toast('Poczekaj na odpowiedź korepetytora.'); return; }
-      if (!confirm('Usunąć sesję „' + sessionTitle(s) + '"?')) return;
+      if (!confirm('Usunąć sesję „' + sessionTitle(s) + '" razem ze zdjęciami?')) return;
+      photoDelSession(s.id);
       const wasCur = s.id === sessStore.currentId;
       sessStore.list = sessStore.list.filter(x => x.id !== s.id);
       if (!sessStore.list.length) sessStore.list.push(mkSession());
@@ -2430,14 +2653,21 @@ $('#ssClose').addEventListener('click', () => hideDlg(sessDlg));
 $('#ssNew').addEventListener('click', () => { if (newSession()) hideDlg(sessDlg); });
 
 /* ---------- Kopia zapasowa ---------- */
-function exportBackup() {
+async function exportBackup() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (k && k.indexOf('korepetytor.') === 0 && k !== KEY_SETTINGS) data[k] = localStorage.getItem(k);
   }
+  const out = { app: 'korepetytor', v: 2, date: ymd(new Date()), data };
+  if ($('#expPhotos').checked) {
+    try {
+      const recs = await idbReq('readonly', s => s.getAll());
+      out.photos = recs.map(r => ({ id: r.id, sessionId: r.sessionId, cat: r.cat, source: r.source, ts: r.ts, data: r.data }));
+    } catch (e) { toast('Nie udało się dołączyć zdjęć do kopii.'); }
+  }
   const name = 'korepetytor-kopia-' + ymd(new Date()) + '.json';
-  const blob = new Blob([JSON.stringify({ app: 'korepetytor', v: 1, date: ymd(new Date()), data })], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     navigator.share({ files: [file], title: 'Kopia Korepetytora' }).catch(() => {});
@@ -2457,6 +2687,15 @@ $('#fileImport').addEventListener('change', async e => {
     if (!j || j.app !== 'korepetytor' || !j.data || typeof j.data !== 'object') throw new Error('format');
     if (!confirm('Zastąpić dane na tym urządzeniu danymi z kopii? Klucz API zostanie bez zmian.')) return;
     Object.keys(j.data).forEach(k => { if (k.indexOf('korepetytor.') === 0 && k !== KEY_SETTINGS && typeof j.data[k] === 'string') localStorage.setItem(k, j.data[k]); });
+    if (Array.isArray(j.photos) && j.photos.length) {
+      toast('Importuję zdjęcia…', 6000);
+      for (const ph of j.photos) {
+        if (ph && ph.id && ph.data && ph.sessionId) {
+          try { await photoPut({ id: String(ph.id), sessionId: String(ph.sessionId), cat: ph.cat, source: ph.source || 'camera', ts: ph.ts || Date.now(), data: ph.data, thumb: await makeThumb(ph.data) }); }
+          catch (e2) { /* pomiń uszkodzone zdjęcie */ }
+        }
+      }
+    }
     location.reload();
   } catch (err) { toast('To nie jest poprawny plik kopii.'); }
 });
@@ -2510,6 +2749,7 @@ async function summarizeSession() {
   if (!hasConnection()) { toast('Najpierw dodaj klucz API w ustawieniach.'); openSettings(); return; }
   closeDrawer();
   const b = $('#smBody'); smText = ''; b.textContent = 'Piszę podsumowanie…'; showDlg(smDlg);
+  await preloadPhotos();
   const payload = buildPayload();
   const ask = { text: 'Podsumuj tę sesję w punktach: 3 kluczowe zasady do zapamiętania oraz błędy, których mam unikać. Zwięźle, po polsku. Nie zadawaj pytań i nie dodawaj znacznika @@META.' };
   const last = payload.contents[payload.contents.length - 1];
@@ -2607,6 +2847,150 @@ function renderFormulas() {
   });
 }
 
+/* ---------- Zdjęcia sesji (panel) ---------- */
+async function renderPhotos() {
+  const grid = $('#phGrid'), cnt = $('#phCount');
+  grid.innerHTML = ''; cnt.textContent = 'Wczytuję…';
+  let recs;
+  try { recs = await photosOf(session.id); }
+  catch (e) { cnt.textContent = 'Baza zdjęć jest niedostępna w tej przeglądarce.'; return; }
+  recs.sort((a, b) => b.ts - a.ts);
+  cnt.textContent = recs.length + ' ' + plPhotos(recs.length) + ' w sesji';
+  const badge = $('#phBadge'); badge.hidden = !recs.length; badge.textContent = recs.length;
+  $('#phEmpty').hidden = recs.length > 0;
+  recs.forEach(r => {
+    photoCache.set(r.id, r);
+    const cell = el('div', 'phcell'), im = new Image(), tag = el('span', 'phtag'), act = el('div', 'phact');
+    im.src = r.thumb || r.data; im.alt = 'Zdjęcie z sesji'; im.addEventListener('click', () => openLightbox(r.data));
+    tag.textContent = (SRC_LABEL[r.source] || 'Zdjęcie') + ' · ' + new Date(r.ts).toLocaleDateString('pl-PL', { day: 'numeric', month: 'numeric' });
+    const at = el('button'); at.type = 'button'; at.textContent = 'Dołącz'; at.setAttribute('aria-label', 'Dołącz do wiadomości');
+    at.addEventListener('click', () => {
+      if (pending.length >= MAX_IMAGES) { toast('Maksymalnie ' + MAX_IMAGES + ' zdjęć w jednej wiadomości.'); return; }
+      addPending(r.data, r.source, r.id); toast('Dołączono do wiadomości (' + pending.length + '/' + MAX_IMAGES + ').');
+    });
+    const dl = el('button'); dl.type = 'button'; dl.textContent = 'Usuń'; dl.setAttribute('aria-label', 'Usuń zdjęcie');
+    dl.addEventListener('click', () => { if (confirm('Usunąć to zdjęcie z sesji?')) removePhoto(r.id); });
+    act.append(at, dl); cell.append(im, tag, act); grid.append(cell);
+  });
+}
+document.querySelectorAll('#dTabs button').forEach(b => b.addEventListener('click', () => setDrawerTab(b.dataset.tab)));
+$('#btnPhotos').addEventListener('click', () => openDrawer('photos'));
+
+/* ---------- Tablica do pisania ---------- */
+const bdDlg = $('#dlgBoard'), bdCanvas = $('#bdCanvas'), bdWrap = $('#bdWrap'), bdCtx = bdCanvas.getContext('2d');
+const board = { strokes: [], pages: [], tool: 'pen', width: 4, grid: 0, drawing: null, penAt: 0, dpr: 1, w: 0, h: 0 };
+const GRID_LABELS = ['Siatka: brak', 'Siatka: kratka', 'Siatka: linie'];
+function bdUI() {
+  document.querySelectorAll('#bdSize button').forEach(b => b.setAttribute('aria-pressed', String(board.tool === 'pen' && Number(b.dataset.w) === board.width)));
+  $('#bdEraser').setAttribute('aria-pressed', String(board.tool === 'eraser'));
+  $('#bdGrid').textContent = GRID_LABELS[board.grid];
+  bdWrap.className = 'bd-wrap' + (board.grid ? ' g' + board.grid : '');
+  $('#bdPage').textContent = 'Strona ' + (board.pages.length + 1);
+}
+function bdResize() {
+  const r = bdWrap.getBoundingClientRect();
+  const w = Math.floor(r.width), h = Math.floor(r.height);
+  if (w < 50 || h < 50 || (w === board.w && h === board.h)) return;
+  board.w = w; board.h = h; board.dpr = Math.min(2, window.devicePixelRatio || 1);
+  bdCanvas.width = Math.round(w * board.dpr); bdCanvas.height = Math.round(h * board.dpr);
+  bdCanvas.style.width = w + 'px'; bdCanvas.style.height = h + 'px';
+  bdRedraw();
+}
+function bdSeg(st, i) {
+  const a = st.pts[i - 1] || st.pts[i], b = st.pts[i];
+  bdCtx.setTransform(board.dpr, 0, 0, board.dpr, 0, 0);
+  bdCtx.globalCompositeOperation = st.tool === 'eraser' ? 'destination-out' : 'source-over';
+  bdCtx.strokeStyle = '#14181f'; bdCtx.lineCap = 'round'; bdCtx.lineJoin = 'round';
+  bdCtx.lineWidth = st.size * b.k;
+  bdCtx.beginPath(); bdCtx.moveTo(a.x, a.y); bdCtx.lineTo(b.x, b.y); bdCtx.stroke();
+}
+function bdRedraw() {
+  bdCtx.setTransform(1, 0, 0, 1, 0, 0);
+  bdCtx.globalCompositeOperation = 'source-over';
+  bdCtx.clearRect(0, 0, bdCanvas.width, bdCanvas.height);
+  board.strokes.forEach(st => { for (let i = 0; i < st.pts.length; i++) bdSeg(st, i); });
+}
+function bdAdd(ev, st) {
+  const r = bdCanvas.getBoundingClientRect();
+  const k = ev.pointerType === 'pen' && ev.pressure > 0 ? 0.4 + ev.pressure * 1.2 : 1;
+  const last = st.pts[st.pts.length - 1], x = ev.clientX - r.left, y = ev.clientY - r.top;
+  if (last && Math.abs(last.x - x) < 0.4 && Math.abs(last.y - y) < 0.4) return;
+  st.pts.push({ x, y, k });
+  bdSeg(st, st.pts.length - 1);
+}
+bdCanvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'pen') board.penAt = Date.now();
+  else if (e.pointerType === 'touch' && Date.now() - board.penAt < 1500) return;
+  if (board.drawing || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  try { bdCanvas.setPointerCapture(e.pointerId); } catch (err) { /* ignoruj */ }
+  const st = { tool: board.tool, size: board.tool === 'eraser' ? board.width * 3.5 : board.width, pts: [] };
+  board.strokes.push(st); board.drawing = { st, id: e.pointerId };
+  bdAdd(e, st);
+});
+bdCanvas.addEventListener('pointermove', e => {
+  const d = board.drawing;
+  if (!d || d.id !== e.pointerId) return;
+  e.preventDefault();
+  if (e.pointerType === 'pen') board.penAt = Date.now();
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  (evs.length ? evs : [e]).forEach(ev => bdAdd(ev, d.st));
+});
+const bdEnd = e => { if (board.drawing && board.drawing.id === e.pointerId) board.drawing = null; };
+bdCanvas.addEventListener('pointerup', bdEnd);
+bdCanvas.addEventListener('pointercancel', bdEnd);
+bdCanvas.addEventListener('lostpointercapture', bdEnd);
+bdCanvas.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+bdCanvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function bdExport() {
+  const c = document.createElement('canvas'); c.width = bdCanvas.width; c.height = bdCanvas.height;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bdCanvas, 0, 0);
+  return c.toDataURL('image/jpeg', 0.82);
+}
+function bdCollect() { const pages = board.pages.slice(); if (board.strokes.length) pages.push(bdExport()); return pages; }
+function bdAttachAll() {
+  const pages = bdCollect();
+  if (!pages.length) { toast('Tablica jest pusta.'); return 0; }
+  const room = MAX_IMAGES - pending.length;
+  if (room <= 0) { toast('Maksymalnie ' + MAX_IMAGES + ' zdjęć w jednej wiadomości.'); return 0; }
+  const use = pages.slice(0, room);
+  if (pages.length > room) toast('Dołączono tylko ' + room + ' stron (limit ' + MAX_IMAGES + '). Reszta została na tablicy.');
+  use.forEach(pg => addPending(pg, 'canvas'));
+  board.pages = pages.slice(room); board.strokes = []; board.drawing = null; bdRedraw(); bdUI();
+  return use.length;
+}
+function openBoard() {
+  showDlg(bdDlg); bdUI();
+  requestAnimationFrame(() => { board.w = 0; bdResize(); });
+  setTimeout(() => { board.w = 0; bdResize(); }, 120);
+}
+$('#btnBoard').addEventListener('click', openBoard);
+$('#bdClose').addEventListener('click', () => hideDlg(bdDlg));
+$('#bdUndo').addEventListener('click', () => { board.strokes.pop(); bdRedraw(); });
+$('#bdClear').addEventListener('click', () => {
+  if (!board.strokes.length) return;
+  if (board.strokes.length > 5 && !confirm('Wyczyścić tę stronę?')) return;
+  board.strokes = []; bdRedraw();
+});
+document.querySelectorAll('#bdSize button').forEach(b => b.addEventListener('click', () => { board.width = Number(b.dataset.w); board.tool = 'pen'; bdUI(); }));
+$('#bdEraser').addEventListener('click', () => { board.tool = board.tool === 'eraser' ? 'pen' : 'eraser'; bdUI(); });
+$('#bdGrid').addEventListener('click', () => { board.grid = (board.grid + 1) % 3; bdUI(); });
+$('#bdNext').addEventListener('click', () => {
+  if (!board.strokes.length) { toast('Ta strona jest pusta.'); return; }
+  board.pages.push(bdExport()); board.strokes = []; bdRedraw(); bdUI(); toast('Strona zapisana. Możesz pisać dalej.');
+});
+$('#bdAttach').addEventListener('click', () => { if (bdAttachAll()) { hideDlg(bdDlg); toast('Dołączono jako załącznik (' + pending.length + '/' + MAX_IMAGES + ').'); } });
+$('#bdSend').addEventListener('click', () => {
+  if (busy) { toast('Poczekaj na odpowiedź korepetytora.'); return; }
+  if (!hasConnection()) { toast('Najpierw dodaj klucz API w ustawieniach.'); hideDlg(bdDlg); openSettings(); return; }
+  if (!bdAttachAll()) return;
+  hideDlg(bdDlg);
+  send(input.value, 'solution');
+});
+window.addEventListener('resize', () => { if (bdDlg.open) bdResize(); });
+window.addEventListener('orientationchange', () => setTimeout(() => { if (bdDlg.open) { board.w = 0; bdResize(); } }, 300));
+
 /* ---------- Dopasowanie do klawiatury (iOS) ---------- */
 const vv = window.visualViewport;
 function fitViewport() {
@@ -2628,6 +3012,7 @@ fitViewport();
 applyCatUI();
 renderDeadlines();
 updateStudyBadge();
+migrateAllPhotos();
 paintMode();
 renderAll();
 autosize();
